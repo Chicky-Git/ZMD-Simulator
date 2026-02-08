@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>终末地 | 部门整合模拟器 (多池序顺版)</title>
+    <style>
+        :root {
+            --bg-dark: #0a0a0c;
+            --panel-bg: #141418;
+            --main-accent: #ffaa00;
+            --text-main: #ffffff;
+            --text-sub: #8c8c9a;
+            
+            --c-6: #ff2a2a; 
+            --c-5: #ffcc00; 
+            --c-4: #00ccff; 
+        }
+
+        * { box-sizing: border-box; user-select: none; }
+
+        body {
+            font-family: 'Segoe UI', monospace;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding-bottom: 50px;
+        }
+
+        /* Banner */
+        .banner-header {
+            width: 100%;
+            max-width: 900px;
+            height: 180px;
+            background: linear-gradient(90deg, #222, #111);
+            position: relative;
+            margin-bottom: 20px;
+            border-bottom: 4px solid var(--main-accent);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 40px;
+            overflow: hidden;
+            transition: background 0.5s;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.5);
+        }
+
+        .banner-info h1 {
+            font-size: 2.5rem;
+            margin: 0;
+            text-transform: uppercase;
+            font-style: italic;
+            text-shadow: 0 0 10px rgba(0,0,0,0.8);
+            font-family: 'Segoe UI', sans-serif;
+        }
+        .banner-info p { color: var(--main-accent); font-weight: bold; letter-spacing: 2px; }
+
+        .banner-char-img {
+            height: 200px;
+            width: 200px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 5rem;
+            font-weight: bold;
+            color: rgba(255,255,255,0.2);
+            box-shadow: 0 0 30px rgba(0,0,0,0.6);
+        }
+
+        /* Switch Buttons */
+        .switch-btns {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .switch-btn {
+            background: #222;
+            color: #888;
+            border: 1px solid #444;
+            padding: 8px 20px;
+            cursor: pointer;
+            transition: 0.3s;
+            font-weight: bold;
+        }
+        .switch-btn.active {
+            background: var(--main-accent);
+            color: #000;
+            border-color: var(--main-accent);
+            box-shadow: 0 0 10px rgba(255, 170, 0, 0.4);
+        }
+
+        /* Result Grid */
+        .result-stage {
+            width: 100%;
+            max-width: 900px;
+            min-height: 340px;
+            background: var(--panel-bg);
+            padding: 20px;
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 1px solid #333;
+        }
+
+        .card {
+            background: #222;
+            aspect-ratio: 3/4;
+            border-radius: 6px;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            padding-bottom: 10px;
+            border: 2px solid transparent;
+            opacity: 0;
+            transform: scale(0.9);
+            transition: transform 0.2s;
+            overflow: hidden;
+            font-family: 'Segoe UI', sans-serif;
+        }
+        .card:hover { transform: scale(1.05); z-index: 10; }
+        .card.r6 { border-color: var(--c-6); box-shadow: 0 0 20px var(--c-6) inset; background: linear-gradient(to bottom, #2a1a1a, #550000); }
+        .card.r5 { border-color: var(--c-5); box-shadow: 0 0 15px var(--c-5) inset; background: linear-gradient(to bottom, #2a2a20, #443300); }
+        .card.r4 { border-color: var(--c-4); box-shadow: 0 0 10px var(--c-4) inset; background: linear-gradient(to bottom, #1a202a, #002244); }
+        
+        .char-name { font-size: 0.9rem; font-weight: bold; text-align: center; z-index: 2; margin-top: 5px; width: 100%; text-shadow: 0 2px 4px black; }
+        .char-rank { font-size: 2rem; color: rgba(255,255,255,0.1); position: absolute; top: 5px; left: 10px; font-weight: 900; font-style: italic; }
+        .new-tag { position: absolute; top: 0; right: 0; background: #ff0044; color: white; font-size: 0.7rem; padding: 2px 8px; border-bottom-left-radius: 6px; font-weight: bold; }
+
+        .card.reveal { animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+        @keyframes popIn { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: scale(1); } }
+
+        /* Controls */
+        .controls {
+            display: flex;
+            gap: 20px;
+            align-items: center;
+            background: #000;
+            padding: 15px 40px;
+            border-radius: 50px;
+            border: 1px solid #333;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+        }
+        .btn-pull {
+            background: transparent;
+            border: 2px solid var(--text-main);
+            color: var(--text-main);
+            padding: 10px 30px;
+            font-size: 1.1rem;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.2s;
+            min-width: 100px;
+            font-family: 'Segoe UI', sans-serif;
+        }
+        .btn-pull:hover { background: #fff; color: #000; }
+        .btn-pull.ten { border-color: var(--main-accent); color: var(--main-accent); }
+        .btn-pull.ten:hover { background: var(--main-accent); color: #000; }
+        .btn-reset { border-color: #ff4444; color: #ff4444; font-size: 0.9rem; padding: 10px 20px; }
+        .btn-reset:hover { background: #ff4444; color: #fff; }
+
+        /* Stats */
+        .stats-bar {
+            margin-top: 20px;
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 20px;
+            width: 100%;
+            max-width: 900px;
+            font-size: 0.9rem;
+            color: var(--text-sub);
+            text-align: center;
+        }
+        .stat-item { background: #111; padding: 12px; border-radius: 6px; border: 1px solid #222; }
+        .stat-item b { color: var(--main-accent); font-size: 1.2rem; display: block; margin-top: 5px; }
+        .warning-msg { color: #ff4444; font-size: 0.8rem; margin-top: 5px; display: none; font-weight: bold;}
+        .finished-msg { color: #666; font-size: 0.8rem; margin-top: 5px; font-style: italic; }
+
+        /* History Panel */
+        .history-panel {
+            width: 100%;
+            max-width: 900px;
+            margin-top: 20px;
+            background: #000;
+            border: 1px solid #333;
+            border-radius: 6px;
+            height: 200px;
+            overflow-y: auto;
+            padding: 10px;
+            font-size: 0.85rem;
+            color: #aaa;
+        }
+        .history-title {
+            position: sticky; top: 0; background: #000; 
+            border-bottom: 1px solid #333; 
+            padding-bottom: 5px; margin-bottom: 5px;
+            font-weight: bold; color: var(--main-accent);
+            display: flex; justify-content: space-between;
+        }
+        .history-entry { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid #111; }
+        .log-rank-6 { color: var(--c-6); font-weight: bold; }
+        .log-pull-num { color: #fff; width: 80px; }
+        .log-tag-up { color: #ff0044; margin-left: 5px; font-size: 0.8em; border: 1px solid #ff0044; padding: 0 4px; border-radius: 4px; }
+        .log-tag-lost { color: #666; margin-left: 5px; font-size: 0.8em; font-style: italic; }
+
+        .history-panel::-webkit-scrollbar { width: 8px; }
+        .history-panel::-webkit-scrollbar-track { background: #111; }
+        .history-panel::-webkit-scrollbar-thumb { background: #444; border-radius: 4px; }
+    </style>
+</head>
+<body>
+
+    <div class="switch-btns">
+        <button class="switch-btn active" onclick="switchPool(0)">限定池：莱万汀</button>
+        <button class="switch-btn" onclick="switchPool(1)">限定池：洁尔佩塔</button>
+        <button class="switch-btn" onclick="switchPool(2)">限定池：伊冯</button>
+    </div>
+
+    <div class="banner-header" id="banner-bg">
+        <div class="banner-info">
+            <p>DEPARTMENT INTEGRATION</p>
+            <h1 id="banner-title">莱万汀</h1>
+            <div style="margin-top:10px; font-size: 0.9em; opacity: 0.8;">UP概率 50% | 120抽一次性必得</div>
+        </div>
+        <div class="banner-char-img" id="banner-icon">⚔️</div>
+    </div>
+
+    <div class="result-stage" id="result-grid">
+        <div style="grid-column: 1/-1; display: flex; justify-content: center; align-items: center; color: #444;">
+            准备就绪
+        </div>
+    </div>
+
+    <div class="controls">
+        <button class="btn-pull" onclick="doPull(1)">1次 寻访</button>
+        <button class="btn-pull ten" onclick="doPull(10)">10次 寻访</button>
+        <button class="btn-pull btn-reset" onclick="resetAll()">⚠ 重置</button>
+    </div>
+
+    <div class="stats-bar">
+        <div class="stat-item">
+            本期一次性必得
+            <b id="stat-spark">0 / 120</b>
+            <div id="spark-status" class="finished-msg" style="display:none">已获取UP，必得结束</div>
+        </div>
+        <div class="stat-item">
+            6星保底进度 (80)
+            <b id="stat-pity">0 / 80</b>
+            <div style="color:#666; font-size:0.7em">总投入: <span id="stat-total">0</span> 抽</div>
+        </div>
+        <div class="stat-item">
+            当前出率
+            <b id="stat-rate">0.8%</b>
+            <div style="color:#666; font-size:0.7em">UP率 50%</div>
+        </div>
+    </div>
+
+    <div class="history-panel" id="history-box">
+        <div class="history-title">
+            <span>6星 获取记录</span>
+            <span style="font-size: 0.8em; color: #666">记录本次模拟</span>
+        </div>
+        <div id="history-content">
+            </div>
+    </div>
+
+<script>
+    // === 角色数据配置 ===
+    // 纯常驻角色
+    const BASE_PERM_CHARS = ["骏卫", "黎风", "余烬", "艾尔黛拉", "别礼"];
+
+    // 卡池配置
+    const POOLS = [
+        { 
+            id: 'levantine', 
+            name: '莱万汀', 
+            icon: '⚔️', 
+            color: 'linear-gradient(135deg, #300, #111)', 
+            upChar: '莱万汀',
+            // 莱万汀池歪池：常驻 + 伊冯 + 洁尔佩塔
+            offRateChars: [...BASE_PERM_CHARS, "伊冯", "洁尔佩塔"]
+        },
+        { 
+            id: 'perlberta', 
+            name: '洁尔佩塔', 
+            icon: '🛡️', 
+            color: 'linear-gradient(135deg, #001133, #111)', 
+            upChar: '洁尔佩塔',
+            // 洁尔佩塔池歪池：常驻 + 伊冯 + 莱万汀
+            offRateChars: [...BASE_PERM_CHARS, "伊冯", "莱万汀"]
+        },
+        { 
+            id: 'yvonne', 
+            name: '伊冯', 
+            icon: '🔮', 
+            color: 'linear-gradient(135deg, #2a0033, #111)', 
+            upChar: '伊冯',
+            // 伊冯池歪池：常驻 + 莱万汀 + 洁尔佩塔
+            offRateChars: [...BASE_PERM_CHARS, "莱万汀", "洁尔佩塔"]
+        }
+    ];
+
+    // === 状态管理 ===
+    let globalPity = 0;        
+    let sessionTotalPulls = 0; 
+    let currentPoolIndex = 0; 
+    
+    // 初始化卡池状态 (自动生成，支持任意数量卡池)
+    let poolStates = {};
+    POOLS.forEach((_, idx) => {
+        poolStates[idx] = { sparkCount: 0, obtained: false };
+    });
+
+    // === 重置功能 ===
+    function resetAll() {
+        globalPity = 0;
+        sessionTotalPulls = 0;
+        // 重置所有卡池的必得状态
+        POOLS.forEach((_, idx) => {
+            poolStates[idx] = { sparkCount: 0, obtained: false };
+        });
+        
+        document.getElementById('result-grid').innerHTML = `<div style="grid-column: 1/-1; display: flex; justify-content: center; align-items: center; color: #444;">数据已重置</div>`;
+        document.getElementById('history-content').innerHTML = '';
+        
+        switchPool(currentPoolIndex); 
+    }
+
+    function switchPool(index) {
+        currentPoolIndex = index;
+        const pool = POOLS[index];
+        
+        document.getElementById('banner-title').innerText = pool.name;
+        document.getElementById('banner-bg').style.background = pool.color;
+        document.getElementById('banner-icon').innerText = pool.icon;
+        
+        document.querySelectorAll('.switch-btn').forEach((btn, i) => {
+            if(i === index) btn.classList.add('active');
+            else btn.classList.remove('active');
+        });
+
+        updateStats();
+
+        const grid = document.getElementById('result-grid');
+        grid.innerHTML = `<div style="grid-column: 1/-1; display: flex; flex-direction:column; justify-content: center; align-items: center; color: #888; text-align:center">已切换至 ${pool.name} 卡池<br><span style="font-size:0.8em">非UP范围已更新</span></div>`;
+    }
+
+    // === 核心抽卡逻辑 ===
+    function getOnePullResult() {
+        globalPity++; 
+        sessionTotalPulls++; 
+
+        let currentState = poolStates[currentPoolIndex];
+        const currentPool = POOLS[currentPoolIndex];
+        
+        if (!currentState.obtained) {
+            currentState.sparkCount++; 
+        }
+
+        let rank = 4; 
+        let name = "常规4星干员";
+        let isUp = false;
+        let note = ""; 
+
+        let isSparkTriggered = (!currentState.obtained && currentState.sparkCount >= 120);
+
+        let rate6 = 0.008;
+        if (globalPity > 64) rate6 = 0.008 + (globalPity - 64) * 0.06;
+        if (globalPity >= 80) rate6 = 1.0;
+
+        const rand = Math.random();
+
+        // --- 6星判定 ---
+        if (isSparkTriggered || rand < rate6) {
+            rank = 6;
+            globalPity = 0; 
+            
+            if (isSparkTriggered) {
+                name = currentPool.upChar;
+                isUp = true;
+                note = "120必得";
+                currentState.obtained = true; 
+                currentState.sparkCount = 0;  
+            } else {
+                if (Math.random() < 0.5) {
+                    name = currentPool.upChar;
+                    isUp = true;
+                    currentState.obtained = true; 
+                    currentState.sparkCount = 0;
+                } else {
+                    let offList = currentPool.offRateChars;
+                    name = offList[Math.floor(Math.random() * offList.length)];
+                    isUp = false;
+                    note = "歪";
+                }
+            }
+            logHistory(sessionTotalPulls, name, isUp, note);
+        } 
+        // --- 5星 ---
+        else if (rand < 0.088) { 
+            rank = 5;
+            name = "常规5星干员";
+        }
+        // --- 4星 ---
+        else {
+            rank = 4;
+            name = "常规4星干员";
+        }
+
+        return { rank, name, isUp };
+    }
+
+    function logHistory(pullNum, charName, isUp, note) {
+        const historyBox = document.getElementById('history-content');
+        const entry = document.createElement('div');
+        entry.className = 'history-entry';
+        
+        let tag = "";
+        if (isUp) {
+            tag = `<span class="log-tag-up">${note || "UP"}</span>`;
+        } else {
+            tag = `<span class="log-tag-lost">${note || "歪"}</span>`;
+        }
+
+        entry.innerHTML = `
+            <span class="log-pull-num">第 ${pullNum} 抽</span>
+            <span class="log-rank-6">${charName} ${tag}</span>
+        `;
+        historyBox.insertBefore(entry, historyBox.firstChild);
+    }
+
+    function doPull(times) {
+        const grid = document.getElementById('result-grid');
+        grid.innerHTML = ''; 
+        let results = [];
+        for(let i=0; i<times; i++) results.push(getOnePullResult());
+        
+        // 已移除排序代码，现在按生成顺序显示
+        // results.sort((a, b) => b.rank - a.rank); 
+
+        results.forEach((res, index) => {
+            const card = document.createElement('div');
+            card.className = `card r${res.rank}`;
+            
+            let html = `<div class="char-rank">${res.rank}★</div>`;
+            html += `<div class="char-name">${res.name}</div>`;
+            if (res.isUp) html += `<div class="new-tag">UP</div>`;
+            
+            card.innerHTML = html;
+            grid.appendChild(card);
+            setTimeout(() => { card.classList.add('reveal'); }, index * 80); 
+        });
+        updateStats();
+    }
+
+    function updateStats() {
+        let currentState = poolStates[currentPoolIndex];
+        
+        let currentRate = 0.8;
+        if (globalPity > 64) currentRate = 0.8 + (globalPity - 64) * 6;
+        if (currentRate > 100) currentRate = 100;
+        document.getElementById('stat-pity').innerText = `${globalPity} / 80`;
+        document.getElementById('stat-rate').innerText = `${currentRate.toFixed(1)}%`;
+        document.getElementById('stat-total').innerText = sessionTotalPulls;
+
+        const sparkValEl = document.getElementById('stat-spark');
+        
+        if (currentState.obtained) {
+            sparkValEl.innerText = "---";
+            sparkValEl.style.color = "#444";
+            document.getElementById('spark-status').style.display = 'block';
+        } else {
+            sparkValEl.innerText = `${currentState.sparkCount} / 120`;
+            sparkValEl.style.color = "#ffaa00";
+            document.getElementById('spark-status').style.display = 'none';
+        }
+    }
+
+    // 初始化
+    switchPool(0);
+
+</script>
+</body>
+</html>
